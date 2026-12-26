@@ -160,11 +160,11 @@ func TestRules(t *testing.T) {
 		}
 	}
 	tx.Recipients[1] = tx.Recipients[0]
-	if ValidateBasic(tx) == nil {
+	if ValidateBasic(tx) != ErrPayment {
 		t.Fatal("duplicate recipient")
 	}
 	tx.Recipients[1].RecipientAddress = identity.DeriveAddress(tx.SenderPublicKey)
-	if ValidateBasic(tx) == nil {
+	if ValidateBasic(tx) != ErrPayment {
 		t.Fatal("self payment")
 	}
 	var nilTx *Transfer
@@ -184,12 +184,30 @@ func TestRules(t *testing.T) {
 
 func FuzzDecode(f *testing.F) {
 	for _, tx := range examples(identity.PublicKey{1}) {
-		f.Add(must(Marshal(tx)))
+		wire := must(Marshal(tx))
+		f.Add(wire)
+		f.Add(wire[:len(wire)-1])
+		f.Add(append(bytes.Clone(wire), 0))
 	}
+	f.Add([]byte{})
+	f.Add([]byte{1, 0xff})
 	f.Fuzz(func(t *testing.T, data []byte) {
 		tx, err := Unmarshal(data)
 		if err == nil && !bytes.Equal(must(Marshal(tx)), data) {
 			t.Fatal("non-canonical encoding")
+		}
+		prefix, n, prefixErr := DecodePrefix(data)
+		if prefixErr != nil {
+			if prefix != nil || n != 0 || err == nil {
+				t.Fatal("inconsistent rejected prefix")
+			}
+			return
+		}
+		if n <= 0 || n > len(data) || !bytes.Equal(must(Marshal(prefix)), data[:n]) {
+			t.Fatal("non-canonical prefix")
+		}
+		if (err == nil) != (n == len(data)) {
+			t.Fatal("inconsistent complete frame")
 		}
 	})
 }
