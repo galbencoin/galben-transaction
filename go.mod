@@ -12,5 +12,5 @@ require (
 	galben.org/node/internal/crypto v0.0.0-20261225221746-7ec201881ac6
 	galben.org/node/internal/identity v0.0.0-20261225223424-ca682a95ada4
 	galben.org/node/internal/monetary v0.0.0-20261225221746-9c14a0357753
-	galben.org/node/internal/protocol v0.0.0-20261225223940-87632089a797
+	galben.org/node/internal/protocol v0.0.0-20261226131905-5ddb6b463d15
 )
