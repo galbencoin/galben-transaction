@@ -96,6 +96,19 @@ func readBatch(data, sender, fee, sig []byte) (uint64, uint64, []Recipient) {
 	return ts, until, recipients
 }
 
+// PrefixLen returns the encoded size of the first transaction without decoding
+// or validating its fields. It fails if data does not contain that many bytes.
+func PrefixLen(data []byte) (int, error) {
+	n, err := wireSize(data)
+	if err != nil {
+		return 0, err
+	}
+	if n > len(data) {
+		return 0, io.ErrUnexpectedEOF
+	}
+	return n, nil
+}
+
 // DecodePrefix consumes one entry from a block body without a length prefix.
 func DecodePrefix(data []byte) (Transaction, int, error) {
 	n, err := wireSize(data)

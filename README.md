@@ -30,7 +30,7 @@ Transfers and genesis withdrawals can travel individually. The other types only 
 
 ## Encoding
 
-`Marshal` returns the complete transaction. `Unmarshal` requires an exact frame. `DecodePrefix` reads one entry from a block body and returns its length. All three run `ValidateBasic`.
+`Marshal` returns the complete transaction. `Unmarshal` requires an exact frame. `DecodePrefix` reads one entry from a block body and returns its length. All three run `ValidateBasic`. `PrefixLen` returns the length of the first entry without decoding or validating it. Use it only to divide blocks that are already validated.
 
 ## Identifiers and signatures
 

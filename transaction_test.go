@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"crypto/sha3"
 	"encoding/binary"
+	"io"
 	"reflect"
 	"testing"
 
@@ -184,6 +185,44 @@ func TestRules(t *testing.T) {
 	}
 }
 
+func TestPrefixLen(t *testing.T) {
+	rs := make([]Recipient, MaxRecipientsPerTransaction)
+	for i := range rs {
+		rs[i] = Recipient{identity.Address{byte(i + 1)}, monetary.Amount{15: 1}}
+	}
+	key := identity.PublicKey{1}
+	txs := append(examples(key), must(NewBatchTransfer(1, 1, key, rs, monetary.Amount{15: 1})))
+	for _, tx := range txs {
+		wire := must(Marshal(tx))
+		for _, data := range [][]byte{wire, append(bytes.Clone(wire), 0xff)} {
+			_, want, err := DecodePrefix(data)
+			if n, e := PrefixLen(data); e != nil || err != nil || n != want || n != len(wire) {
+				t.Fatal("prefix size", tx.TypeCode(), n, want, e, err)
+			}
+		}
+		for _, n := range []int{0, 1, PrefixSize, len(wire) - 1} {
+			if size, err := PrefixLen(wire[:n]); size != 0 || err != io.ErrUnexpectedEOF {
+				t.Fatal("truncated prefix", tx.TypeCode(), n, size, err)
+			}
+		}
+		for _, prefix := range [][2]byte{{0, wire[1]}, {2, wire[1]}, {1, 0}, {1, 7}, {1, 9}} {
+			changed := bytes.Clone(wire)
+			copy(changed, prefix[:])
+			if size, err := PrefixLen(changed); size != 0 || err != ErrFormat {
+				t.Fatal("version or type", prefix, size, err)
+			}
+		}
+	}
+	batch := append(must(Marshal(txs[len(txs)-1])), make([]byte, RecipientSize)...)
+	offset := PrefixSize + TimestampSize + ValidUntilHeightSize + identity.PublicKeySize
+	for _, count := range []uint16{0, 1, 101, 65535} {
+		binary.BigEndian.PutUint16(batch[offset:], count)
+		if size, err := PrefixLen(batch); size != 0 || err != ErrFormat {
+			t.Fatal("recipient count", count, size, err)
+		}
+	}
+}
+
 func FuzzDecode(f *testing.F) {
 	for _, tx := range examples(identity.PublicKey{1}) {
 		wire := must(Marshal(tx))
@@ -199,6 +238,9 @@ func FuzzDecode(f *testing.F) {
 			t.Fatal("non-canonical encoding")
 		}
 		prefix, n, prefixErr := DecodePrefix(data)
+		if size, sizeErr := PrefixLen(data); prefixErr == nil && (sizeErr != nil || size != n) {
+			t.Fatal("inconsistent prefix size")
+		}
 		if prefixErr != nil {
 			if prefix != nil || n != 0 || err == nil {
 				t.Fatal("inconsistent rejected prefix")
