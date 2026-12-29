@@ -190,7 +190,7 @@ func TestTimedTransactionBoundaries(t *testing.T) {
 			for _, tc := range []struct {
 				now, height uint64
 				err         error
-			}{{63, 1, nil}, {62, 1, ErrTimestamp}, {123, 1234, nil}, {123, 1235, ErrValidity}, {123, 0, ErrValidity}} {
+			}{{123 - protocol.MaxFutureTimestamp, 1, nil}, {122 - protocol.MaxFutureTimestamp, 1, ErrTimestamp}, {123, 1234, nil}, {123, 1235, ErrValidity}, {123, 0, ErrValidity}} {
 				if err := ValidateStandalone(tx, tc.now, tc.height); !errors.Is(err, tc.err) {
 					t.Fatal(tx.TypeCode(), tc, err)
 				}

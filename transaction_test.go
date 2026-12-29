@@ -9,6 +9,7 @@ import (
 
 	"galben.org/node/internal/identity"
 	"galben.org/node/internal/monetary"
+	"galben.org/node/internal/protocol"
 )
 
 func must[T any](v T, err error) T {
@@ -145,7 +146,8 @@ func TestRules(t *testing.T) {
 		}
 	}
 	txs := examples(identity.PublicKey{1})
-	if ValidateStandalone(txs[0], 63, 1) != nil || ValidateStandalone(txs[0], 62, 1) == nil || ValidateStandalone(txs[1], 200, 1) == nil {
+	const earliest = 123 - protocol.MaxFutureTimestamp
+	if ValidateStandalone(txs[0], earliest, 1) != nil || ValidateStandalone(txs[0], earliest-1, 1) == nil || ValidateStandalone(txs[1], 200, 1) == nil {
 		t.Fatal("clock limit")
 	}
 	if ValidateInBlock(txs[5], 122, 1) == nil || ValidateInBlock(txs[5], 123, 1) != nil {

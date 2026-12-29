@@ -56,7 +56,7 @@ The identifier is a SHA3-384 digest and never includes the signature. The signat
 
 - Fees range from 1 to 10,000 minimum units, both included.
 - A transaction is eligible through `ValidUntilHeight`, which can be at most 2,015 heights after the evaluated height (2,016 eligible heights).
-- `ValidateStandalone` accepts timestamps up to 60 seconds ahead of the local clock. `ValidateInBlock` accepts none later than the block.
+- `ValidateStandalone` accepts timestamps up to 60 seconds ahead of the local clock in production and up to 120 seconds ahead in testnet. `ValidateInBlock` accepts none later than the block.
 
 These functions do not check signatures, balances or replay history. `galben-validation` and `galben-state` perform those checks.
 
