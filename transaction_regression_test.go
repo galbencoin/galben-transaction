@@ -126,8 +126,8 @@ func TestBasicAndConstructorErrors(t *testing.T) {
 	one := monetary.Amount{15: 1}
 	zero := monetary.Amount{}
 	addr := identity.Address{1}
-	r := Recipient{addr, one}
-	self := Recipient{identity.DeriveAddress(key), one}
+	r := Recipient{addr, minimumPayment}
+	self := Recipient{identity.DeriveAddress(key), minimumPayment}
 	for _, tc := range []struct {
 		name string
 		make func() (Transaction, error)

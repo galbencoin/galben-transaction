@@ -22,6 +22,11 @@ const (
 	MinimumFee = 1
 	MaximumFee = 10_000
 
+	// Smallest amount in minimum units (0.0001 GLB) that a transfer or genesis
+	// withdrawal can pay to a recipient. Every node keeps each funded account
+	// in memory, so opening one must have a cost.
+	MinimumPayment = 10_000
+
 	// Recipient limits for batch transfers.
 	MinBatchRecipients          = 2
 	MaxRecipientsPerTransaction = 100

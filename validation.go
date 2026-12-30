@@ -16,6 +16,13 @@ var (
 	ErrTimestamp = errors.New("transaction timestamp exceeds limit")
 )
 
+// FromUnits only fails for values outside the unsigned 128-bit range.
+var minimumPayment, _ = monetary.FromUnits(big.NewInt(MinimumPayment))
+
+// ValidPayment checks the amount sent to one recipient of a transfer or
+// genesis withdrawal. Rewards and stake deposits have no such minimum.
+func ValidPayment(amount monetary.Amount) bool { return amount.Cmp(minimumPayment) >= 0 }
+
 func ValidFee(fee monetary.Amount) bool {
 	n := fee.Units()
 	return n.IsUint64() && n.Uint64() >= MinimumFee && n.Uint64() <= MaximumFee
@@ -53,7 +60,7 @@ func checkPayments(sender identity.Address, rs []Recipient, fee monetary.Amount)
 	seen := make(map[identity.Address]bool, len(rs))
 	for _, r := range rs {
 		a := r.RecipientAddress
-		if a == (identity.Address{}) || a == sender || seen[a] || r.Amount == (monetary.Amount{}) {
+		if a == (identity.Address{}) || a == sender || seen[a] || !ValidPayment(r.Amount) {
 			return ErrPayment
 		}
 		seen[a] = true
@@ -112,7 +119,7 @@ func ValidateBasic(tx Transaction) error {
 		if t == nil || t.Version != Version || t.Type != TypeGenesisWithdrawal {
 			return ErrFormat
 		}
-		if t.RecipientAddress == (identity.Address{}) || t.Amount == (monetary.Amount{}) {
+		if t.RecipientAddress == (identity.Address{}) || !ValidPayment(t.Amount) {
 			return ErrPayment
 		}
 	default:

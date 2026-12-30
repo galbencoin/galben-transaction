@@ -55,6 +55,8 @@ The identifier is a SHA3-384 digest and never includes the signature. The signat
 | `TotalFees` | Sum of the fees of a list of transactions |
 
 - Fees range from 1 to 10,000 minimum units, both included.
+- Transfers, batch transfers and genesis withdrawals pay at least 10,000 minimum units (0.0001 GLB) to each recipient. `ValidPayment` checks this limit. It does not apply to stake deposits, subsidies or fee payments, and the fees of a block can add up to zero.
+- An account needs at least 10,001 minimum units to send a payment, because the fee is added to the minimum. A smaller remainder stays in the account until it receives more funds. A genesis reserve with less than 10,000 units left cannot be withdrawn.
 - A transaction is eligible through `ValidUntilHeight`, which can be at most 2,015 heights after the evaluated height (2,016 eligible heights).
 - `ValidateStandalone` accepts timestamps up to 60 seconds ahead of the local clock in production and up to 120 seconds ahead in testnet. `ValidateInBlock` accepts none later than the block.
 

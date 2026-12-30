@@ -23,8 +23,8 @@ func must[T any](v T, err error) T {
 func examples(k identity.PublicKey) []Transaction {
 	one := monetary.Amount{15: 1}
 
-	r := Recipient{identity.Address{1}, one}
-	rs := []Recipient{r, {identity.Address{2}, one}}
+	r := Recipient{identity.Address{1}, minimumPayment}
+	rs := []Recipient{r, {identity.Address{2}, minimumPayment}}
 	return []Transaction{
 		must(NewTransfer(123, 1234, k, r, one)), must(NewFeePayment(Recipient{RecipientAddress: r.RecipientAddress})),
 		must(NewBlockSubsidy(r)), must(NewStakeDeposit(k, one, one)), must(NewGenesisIssuance()),
@@ -176,7 +176,7 @@ func TestRules(t *testing.T) {
 	}
 	rs := make([]Recipient, 100)
 	for i := range rs {
-		rs[i] = Recipient{identity.Address{byte(i + 1)}, monetary.Amount{15: 1}}
+		rs[i] = Recipient{identity.Address{byte(i + 1)}, minimumPayment}
 	}
 	batch := must(NewBatchTransfer(1, 1, identity.PublicKey{1}, rs, monetary.Amount{15: 1}))
 	rs[0] = Recipient{}
@@ -185,10 +185,54 @@ func TestRules(t *testing.T) {
 	}
 }
 
+func TestMinimumPayment(t *testing.T) {
+	key := identity.PublicKey{1}
+	one := monetary.Amount{15: 1}
+	if minimumPayment != must(monetary.ParseGLB("0.0001")) {
+		t.Fatal(minimumPayment)
+	}
+	below := must(minimumPayment.Sub(one))
+	recipients := func(n int, last monetary.Amount) []Recipient {
+		rs := make([]Recipient, n)
+		for i := range rs {
+			rs[i] = Recipient{identity.Address{byte(i + 1)}, minimumPayment}
+		}
+		rs[n-1].Amount = last
+		return rs
+	}
+	for _, tc := range []struct {
+		amount monetary.Amount
+		want   error
+	}{{one, ErrPayment}, {below, ErrPayment}, {minimumPayment, nil}, {monetary.Amount{0: 1}, nil}} {
+		r := Recipient{identity.Address{1}, tc.amount}
+		if _, err := NewTransfer(0, 1, key, r, one); err != tc.want {
+			t.Fatal("transfer", tc.amount, err)
+		}
+		for _, n := range []int{MinBatchRecipients, MaxRecipientsPerTransaction} {
+			if _, err := NewBatchTransfer(0, 1, key, recipients(n, tc.amount), one); err != tc.want {
+				t.Fatal("batch", n, tc.amount, err)
+			}
+		}
+		if _, err := NewGenesisWithdrawal(0, 1, [HashSize]byte{1}, r); err != tc.want {
+			t.Fatal("withdrawal", tc.amount, err)
+		}
+	}
+	// A received frame follows the same rule.
+	wire := must(Marshal(must(NewGenesisWithdrawal(0, 1, [HashSize]byte{1}, Recipient{identity.Address{1}, minimumPayment}))))
+	copy(wire[len(wire)-monetary.AmountSize:], below[:])
+	if _, err := Unmarshal(wire); err != ErrPayment {
+		t.Fatal("decoded payment below the minimum", err)
+	}
+	// A block without fees and a small stake deposit stay valid.
+	must(NewFeePayment(Recipient{RecipientAddress: identity.Address{1}}))
+	must(NewBlockSubsidy(Recipient{identity.Address{1}, one}))
+	must(NewStakeDeposit(key, one, one))
+}
+
 func TestPrefixLen(t *testing.T) {
 	rs := make([]Recipient, MaxRecipientsPerTransaction)
 	for i := range rs {
-		rs[i] = Recipient{identity.Address{byte(i + 1)}, monetary.Amount{15: 1}}
+		rs[i] = Recipient{identity.Address{byte(i + 1)}, minimumPayment}
 	}
 	key := identity.PublicKey{1}
 	txs := append(examples(key), must(NewBatchTransfer(1, 1, key, rs, monetary.Amount{15: 1})))
