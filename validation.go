@@ -2,6 +2,7 @@ package transaction
 
 import (
 	"errors"
+	"fmt"
 	"math/big"
 
 	"galben.org/node/internal/identity"
@@ -14,6 +15,10 @@ var (
 	ErrPayment   = errors.New("invalid payment")
 	ErrValidity  = errors.New("transaction outside its inclusion window")
 	ErrTimestamp = errors.New("transaction timestamp exceeds limit")
+
+	// ErrNotYetEligible also matches ErrValidity. The transaction has not
+	// expired and becomes eligible at a later height.
+	ErrNotYetEligible = fmt.Errorf("%w: expiry height too far ahead", ErrValidity)
 )
 
 // FromUnits only fails for values outside the unsigned 128-bit range.
@@ -129,8 +134,11 @@ func ValidateBasic(tx Transaction) error {
 }
 
 func CheckValidity(height, until uint64) error {
-	if height == 0 || height > until || until-height >= MaxTransactionValidityBlocks {
+	if height == 0 || height > until {
 		return ErrValidity
+	}
+	if until-height >= MaxTransactionValidityBlocks {
+		return ErrNotYetEligible
 	}
 	return nil
 }

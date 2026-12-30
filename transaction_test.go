@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"crypto/sha3"
 	"encoding/binary"
+	"errors"
 	"io"
 	"reflect"
 	"testing"
@@ -303,11 +304,14 @@ func FuzzDecode(f *testing.F) {
 func TestValidity(t *testing.T) {
 	for _, tc := range []struct {
 		h, u uint64
-		ok   bool
-	}{{100, 99, false}, {100, 100, true}, {100, 2115, true}, {100, 2116, false}, {0, 1, false}, {^uint64(0), ^uint64(0), true}} {
-		if (CheckValidity(tc.h, tc.u) == nil) != tc.ok {
-			t.Fatal(tc)
+		err  error
+	}{{100, 99, ErrValidity}, {100, 100, nil}, {100, 2115, nil}, {100, 2116, ErrNotYetEligible}, {0, 1, ErrValidity}, {^uint64(0), ^uint64(0), nil}} {
+		if err := CheckValidity(tc.h, tc.u); err != tc.err {
+			t.Fatal(tc, err)
 		}
+	}
+	if !errors.Is(ErrNotYetEligible, ErrValidity) {
+		t.Fatal("early transactions must match the general error")
 	}
 	for _, code := range []byte{7, 9} {
 		if _, err := Unmarshal(append([]byte{1, code}, make([]byte, 15000)...)); err == nil {

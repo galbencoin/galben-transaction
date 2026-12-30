@@ -138,13 +138,21 @@ func TestBasicAndConstructorErrors(t *testing.T) {
 		{"transfer fee", func() (Transaction, error) { return NewTransfer(0, 1, key, r, zero) }, ErrFee},
 		{"batch too small", func() (Transaction, error) { return NewBatchTransfer(0, 1, key, []Recipient{r}, one) }, ErrFormat},
 		{"batch too large", func() (Transaction, error) { return NewBatchTransfer(0, 1, key, make([]Recipient, 101), one) }, ErrFormat},
+		{"transfer null recipient", func() (Transaction, error) { return NewTransfer(0, 1, key, Recipient{Amount: minimumPayment}, one) }, ErrPayment},
+		{"batch null recipient", func() (Transaction, error) {
+			return NewBatchTransfer(0, 1, key, []Recipient{r, {Amount: minimumPayment}}, one)
+		}, ErrPayment},
 		{"batch duplicate", func() (Transaction, error) { return NewBatchTransfer(0, 1, key, []Recipient{r, r}, one) }, ErrPayment},
 		{"stake zero", func() (Transaction, error) { return NewStakeDeposit(key, zero, one) }, ErrPayment},
 		{"stake fee", func() (Transaction, error) { return NewStakeDeposit(key, one, zero) }, ErrFee},
 		{"fee address", func() (Transaction, error) { return NewFeePayment(Recipient{}) }, identity.ErrAddress},
 		{"subsidy zero", func() (Transaction, error) { return NewBlockSubsidy(Recipient{addr, zero}) }, ErrPayment},
+		{"subsidy null address", func() (Transaction, error) { return NewBlockSubsidy(Recipient{Amount: one}) }, ErrPayment},
 		{"withdrawal zero", func() (Transaction, error) {
 			return NewGenesisWithdrawal(0, 1, [HashSize]byte{1}, Recipient{addr, zero})
+		}, ErrPayment},
+		{"withdrawal null address", func() (Transaction, error) {
+			return NewGenesisWithdrawal(0, 1, [HashSize]byte{1}, Recipient{Amount: minimumPayment})
 		}, ErrPayment},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -153,6 +161,14 @@ func TestBasicAndConstructorErrors(t *testing.T) {
 				t.Fatal("constructor did not reject invalid input", err)
 			}
 		})
+	}
+	issuance := must(NewGenesisIssuance())
+	for _, change := range []func(monetary.Amount) (monetary.Amount, error){one.Add, func(a monetary.Amount) (monetary.Amount, error) { return a.Sub(one) }} {
+		altered := *issuance
+		altered.Amount = must(change(issuance.Amount))
+		if ValidateBasic(&altered) != ErrPayment {
+			t.Fatal("inexact issuance amount", altered.Amount)
+		}
 	}
 	ctx := Context{}
 	for _, tx := range []Transaction{nil, (*Transfer)(nil), (*BatchTransfer)(nil), (*StakeDeposit)(nil), (*GenesisIssuance)(nil), (*GenesisWithdrawal)(nil), (*FeePayment)(nil), (*BlockSubsidy)(nil), &Transfer{}, &BatchTransfer{Version: Version, Type: TypeBatchTransfer, RecipientCount: 2}} {
