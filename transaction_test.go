@@ -1,3 +1,5 @@
+// Encoding, rules and validity of every transaction type.
+
 package transaction
 
 import (

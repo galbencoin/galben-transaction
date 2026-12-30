@@ -1,3 +1,5 @@
+// Benchmarks of the encoder and the decoder.
+
 package transaction
 
 import (

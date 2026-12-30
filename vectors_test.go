@@ -1,3 +1,5 @@
+// Fixed encodings that detect any change in the wire format.
+
 package transaction
 
 import (

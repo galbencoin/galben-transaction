@@ -1,3 +1,5 @@
+// Boundaries of decoding, replacement and constructors.
+
 package transaction
 
 import (
